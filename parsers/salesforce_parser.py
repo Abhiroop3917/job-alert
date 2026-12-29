@@ -1,6 +1,8 @@
 import datetime
 import re
 
+from parsers.experience_level import is_my_experience_level
+
 
 def _fnv1a(text):
     """32-bit FNV-1a of the UTF-8 bytes, as 8 hex chars (mirrors extension/salesforceParser.js)."""
@@ -21,12 +23,13 @@ def _fingerprint(title, locations, description):
     return _fnv1a('\x1f'.join([title, ','.join(locations), desc]))
 
 
-def parse_salesforce_jobs(data, today=None):
+def parse_salesforce_jobs(data, today=None, experience_filter=True):
     """Parse the Salesforce careers feed (a.sfdcstatic.com/.../prod/jobs_2.json).
 
     Keeps India jobs only. Matches the structured `Countries` field, not the
-    location text ("Indiana" contains "India"). No experience filter is applied:
-    every India job is reported and the user decides from the description.
+    location text ("Indiana" contains "India"). The feed has no experience
+    field, so jobs are filtered to the 0-2 year level from the title and
+    description (see parsers/experience_level.py), erring towards inclusion.
     """
     today = today or datetime.date.today().isoformat()
     entries = (data or {}).get('Report_Entry', [])
@@ -42,6 +45,8 @@ def parse_salesforce_jobs(data, today=None):
         if end and end < today:
             continue
         title = (e.get('Job_Posting_Title') or '').strip()
+        if experience_filter and not is_my_experience_level(title, e.get('Job_Description')):
+            continue
         locations = e.get('Locations') or []
         location = ', '.join(locations) or e.get('Job_Requisition_Primary_Location') or ''
         fp = _fingerprint(title, locations, e.get('Job_Description'))

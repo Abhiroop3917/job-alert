@@ -478,8 +478,8 @@ async function fetchNvidiaJobs(timeoutMs = 30_000) {
 }
 
 // Salesforce publishes its whole job list as one static JSON feed (the careers page
-// filters it client-side). jobs_2.json includes descriptions, which feed the change
-// fingerprint in the job id. No experience filter: every India job is alerted.
+// filters it client-side). jobs_2.json includes descriptions, which feed both the
+// experience-level filter and the change fingerprint in the job id.
 const SALESFORCE_FEED_URL = "https://a.sfdcstatic.com/digital/xsf/careers/prod/jobs_2.json";
 
 async function fetchSalesforceJobs(timeoutMs = 60_000) {

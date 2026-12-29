@@ -1,6 +1,9 @@
 // salesforceParser.js — parses the Salesforce careers feed (a.sfdcstatic.com/.../prod/jobs_2.json).
 // Keeps India jobs only (structured `Countries` field; "Indiana" must not match).
-// No experience filter: every India job is reported and the user decides from the description.
+// The feed has no experience field, so jobs are filtered to the 0-2 year level from the
+// title and description (see experienceLevel.js), erring towards inclusion.
+
+import { isMyExperienceLevel } from "./experienceLevel.js";
 
 // 32-bit FNV-1a of the UTF-8 bytes, as 8 hex chars (mirrors parsers/salesforce_parser.py).
 function fnv1a(text) {
@@ -29,6 +32,7 @@ export function parseSalesforceJobs(data, today = new Date().toISOString().slice
     const end = e.External_Job_Posting_End_Date || "";
     if (end && end < today) continue;
     const title = (e.Job_Posting_Title || "").trim();
+    if (!isMyExperienceLevel(title, e.Job_Description)) continue;
     const locations = e.Locations || [];
     jobs.push({
       id:       `salesforce-${ref}-${fingerprint(title, locations, e.Job_Description)}`,

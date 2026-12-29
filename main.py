@@ -371,7 +371,7 @@ def fetch_all_jobs():
         "Microsoft":  fetch_microsoft_jobs,
         "Meta":       fetch_meta_jobs,
         "NVIDIA":     fetch_nvidia_jobs,
-        # No experience filter: every India job is alerted, user judges from the description.
+        # Feed has no experience field; the parser filters to the 0-2 yr level from the description.
         "Salesforce": lambda: parse_salesforce_jobs(json.loads(_get(config.SALESFORCE_URL))),
     }
 

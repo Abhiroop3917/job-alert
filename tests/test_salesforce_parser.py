@@ -1,6 +1,6 @@
 """Salesforce parser tests.
 Covers: India-only filtering (structured Countries, not text), field mapping,
-no experience filtering, expired postings, and change detection via the id.
+experience-level filtering, expired postings, and change detection via the id.
 """
 from parsers.salesforce_parser import parse_salesforce_jobs
 
@@ -44,10 +44,21 @@ def test_india_only_uses_countries_not_location_text():
     assert [j['id'].split('-')[1] for j in _parse(us, jp, _entry())] == ['JR100']
 
 
-def test_no_experience_filter_senior_and_year_requirements_kept():
-    senior = _entry(Job_Requisition_Ref_ID='JR7', Job_Posting_Title='Director, Technical Consulting',
-                    Job_Description='<p>10&#43; years of experience</p>')
-    assert len(_parse(senior)) == 1
+def test_experience_filter_keeps_entry_level_drops_senior():
+    entry = _entry(Job_Requisition_Ref_ID='JR5', Job_Description='<li>1+ years of experience</li>')
+    two = _entry(Job_Requisition_Ref_ID='JR6', Job_Description='<li>2 years of experience</li>')
+    none = _entry(Job_Requisition_Ref_ID='JR7', Job_Description='<li>Build things</li>')
+    senior = _entry(Job_Requisition_Ref_ID='JR8', Job_Posting_Title='Director, Technical Consulting',
+                    Job_Description='<li>10&#43; years of experience</li>')
+    over = _entry(Job_Requisition_Ref_ID='JR9', Job_Description='<li>3+ years of experience</li>')
+    no_years_senior_title = _entry(Job_Requisition_Ref_ID='JR10', Job_Posting_Title='Senior Manager, Consulting')
+    kept = [j['id'].split('-')[1] for j in _parse(entry, two, none, senior, over, no_years_senior_title)]
+    assert kept == ['JR5', 'JR6', 'JR7']
+
+
+def test_experience_filter_can_be_disabled():
+    senior = _entry(Job_Posting_Title='Director', Job_Description='<li>10+ years of experience</li>')
+    assert len(parse_salesforce_jobs({'Report_Entry': [senior]}, today=TODAY, experience_filter=False)) == 1
 
 
 def test_expired_posting_skipped_but_future_end_date_kept():
@@ -67,7 +78,7 @@ def test_id_is_stable_when_nothing_changes():
 def test_id_changes_when_description_title_or_location_changes():
     base = _parse(_entry())[0]['id']
     assert _parse(_entry(Job_Description='<p>Do other things.</p>'))[0]['id'] != base
-    assert _parse(_entry(Job_Posting_Title='Senior Software Engineer'))[0]['id'] != base
+    assert _parse(_entry(Job_Posting_Title='Software Engineer II'))[0]['id'] != base
     assert _parse(_entry(Locations=['Bangalore']))[0]['id'] != base
 
 
