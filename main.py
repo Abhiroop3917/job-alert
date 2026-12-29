@@ -24,6 +24,7 @@ from parsers.microsoft_parser import parse_microsoft_jobs
 from parsers.meta_parser import parse_meta_jobs, parse_meta_job_detail, META_VARIABLES, META_GRAPHQL_URL, META_DOC_ID
 from parsers.nvidia_parser import parse_nvidia_jobs, parse_nvidia_job_detail
 from parsers.salesforce_parser import parse_salesforce_jobs
+from parsers.oracle_parser import parse_oracle_jobs, parse_oracle_total
 
 SEEN_FILE     = Path("seen_jobs.json")
 BULK_THRESHOLD = 20   # if more new jobs than this, only notify a preview
@@ -360,6 +361,31 @@ def fetch_nvidia_jobs():
         return [j for j in ex.map(_check, all_jobs) if j]
 
 
+def fetch_oracle_jobs():
+    """Fetch Oracle India jobs (0-2 yr, employee) from the Oracle HCM REST API, paginated.
+
+    The facets in config.ORACLE_URL do the filtering server-side. Pages are fetched
+    politely (short sleep between them); errors propagate so a broken source is reported
+    instead of silently looking like "0 jobs".
+    """
+    all_jobs, seen_ids = [], set()
+    offset = 0
+    for _ in range(40):  # hard cap: 40 pages x 25
+        data = json.loads(_get(config.ORACLE_URL.format(offset=offset)))
+        jobs = parse_oracle_jobs(data)
+        if not jobs:
+            break
+        for job in jobs:
+            if job['id'] not in seen_ids:
+                seen_ids.add(job['id'])
+                all_jobs.append(job)
+        offset += len(jobs)
+        if offset >= parse_oracle_total(data):
+            break
+        time.sleep(1.5)
+    return all_jobs
+
+
 def fetch_all_jobs():
     sources = {
         "Google":     lambda: fetch_all_pages(config.GOOGLE_URL, parse_google_jobs),
@@ -373,6 +399,8 @@ def fetch_all_jobs():
         "NVIDIA":     fetch_nvidia_jobs,
         # Feed has no experience field; the parser filters to the 0-2 yr level from the description.
         "Salesforce": lambda: parse_salesforce_jobs(json.loads(_get(config.SALESFORCE_URL))),
+        # Facets (India, 0-2 yrs, employee) are applied server-side by the Oracle HCM API.
+        "Oracle":     fetch_oracle_jobs,
     }
 
     all_jobs = []

@@ -11,6 +11,7 @@ import { parseMicrosoftJobs } from "./microsoftParser.js";
 import { parseMetaJobs, parseMetaJobDetail } from "./metaParser.js";
 import { parseNvidiaJobs, parseNvidiaJobDetail } from "./nvidiaParser.js";
 import { parseSalesforceJobs } from "./salesforceParser.js";
+import { parseOracleJobs, parseOracleTotal } from "./oracleParser.js";
 import { applyFilters } from "./filters.js";
 import { notifyNewJob, registerNotificationClickHandler } from "./notifications.js";
 import { isEntryLevelExperience } from "./experienceFilter.js";
@@ -498,6 +499,47 @@ async function fetchSalesforceJobs(timeoutMs = 60_000) {
   }
 }
 
+// Oracle Careers is a front end for Oracle HCM Recruiting Cloud. The facets below mirror the
+// careers link: location India, Years = "0 to 2+ years", Job Type = Employee (applied
+// server-side). careers.oracle.com does not proxy /hcmRestApi, so the pod host is used.
+const ORACLE_API_BASE =
+  "https://eeho.fa.us2.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions" +
+  "?onlyData=true&expand=requisitionList.secondaryLocations" +
+  "&finder=findReqs;siteNumber=CX_45001,limit=25,offset=%OFFSET%," +
+  "locationId=300000000106947,selectedLocationsFacet=300000000106947," +
+  "selectedFlexFieldsFacets=%22AttributeChar6%7C0+to+2%2B+years%7C%7CAttributeChar4%7CEmployee%22";
+
+async function fetchOracleJobs(timeoutMs = 30_000) {
+  const allJobs = [];
+  const seen = new Set();
+  let offset = 0;
+  for (let page = 0; page < 40; page++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let data;
+    try {
+      const res = await fetch(ORACLE_API_BASE.replace("%OFFSET%", offset), {
+        credentials: "omit",
+        headers: { "Accept": "application/json" },
+        signal: controller.signal,
+      });
+      if (!res.ok) throw new Error(`Oracle API HTTP ${res.status}`);
+      data = await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+    const jobs = parseOracleJobs(data);
+    if (jobs.length === 0) break;
+    for (const j of jobs) {
+      if (!seen.has(j.id)) { seen.add(j.id); allJobs.push(j); }
+    }
+    offset += jobs.length;
+    if (offset >= parseOracleTotal(data)) break;
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  return allJobs;
+}
+
 // Fetch all jobs from every enabled source in parallel.
 // Uses allSettled so a slow/failing source never blocks or breaks the others.
 async function fetchAllJobs(config) {
@@ -511,6 +553,7 @@ async function fetchAllJobs(config) {
   if (config.metaEnabled !== false) sources.push(fetchMetaJobs());
   if (config.nvidiaEnabled !== false) sources.push(fetchNvidiaJobs());
   if (config.salesforceEnabled !== false) sources.push(fetchSalesforceJobs());
+  if (config.oracleEnabled !== false) sources.push(fetchOracleJobs());
   const results = await Promise.allSettled(sources);
   return results
     .filter((r) => r.status === "fulfilled")

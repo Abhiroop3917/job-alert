@@ -40,6 +40,17 @@ META_PAGE_URL = (
 # Salesforce publishes all jobs as one static JSON feed; the careers page filters it
 # client-side (?country=India). The parser keeps India jobs and applies no experience filter.
 SALESFORCE_URL = "https://a.sfdcstatic.com/digital/xsf/careers/prod/jobs_2.json"
+# Oracle Careers is a front end for Oracle HCM Recruiting Cloud. This is the REST call the
+# page makes (careers.oracle.com itself does not proxy /hcmRestApi, so use the pod host).
+# Facets mirror the careers link: location India (300000000106947), Years = "0 to 2+ years",
+# Job Type = Employee. {offset} is filled in per page.
+ORACLE_URL = (
+    "https://eeho.fa.us2.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions"
+    "?onlyData=true&expand=requisitionList.secondaryLocations"
+    "&finder=findReqs;siteNumber=CX_45001,limit=25,offset={offset},"
+    "locationId=300000000106947,selectedLocationsFacet=300000000106947,"
+    "selectedFlexFieldsFacets=%22AttributeChar6%7C0+to+2%2B+years%7C%7CAttributeChar4%7CEmployee%22"
+)
 NVIDIA_URL = (
     "https://jobs.nvidia.com/api/pcsx/search"
     "?domain=nvidia.com&query=&location=India&start=0&num_rec=100"
