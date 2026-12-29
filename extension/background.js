@@ -10,6 +10,7 @@ import { parseAmazonJobs } from "./amazonParser.js";
 import { parseMicrosoftJobs } from "./microsoftParser.js";
 import { parseMetaJobs, parseMetaJobDetail } from "./metaParser.js";
 import { parseNvidiaJobs, parseNvidiaJobDetail } from "./nvidiaParser.js";
+import { parseSalesforceJobs } from "./salesforceParser.js";
 import { applyFilters } from "./filters.js";
 import { notifyNewJob, registerNotificationClickHandler } from "./notifications.js";
 import { isEntryLevelExperience } from "./experienceFilter.js";
@@ -476,6 +477,27 @@ async function fetchNvidiaJobs(timeoutMs = 30_000) {
   return checks.filter(Boolean);
 }
 
+// Salesforce publishes its whole job list as one static JSON feed (the careers page
+// filters it client-side). jobs_2.json includes descriptions, which feed the change
+// fingerprint in the job id. No experience filter: every India job is alerted.
+const SALESFORCE_FEED_URL = "https://a.sfdcstatic.com/digital/xsf/careers/prod/jobs_2.json";
+
+async function fetchSalesforceJobs(timeoutMs = 60_000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(SALESFORCE_FEED_URL, {
+      credentials: "omit",
+      headers: { "Accept": "application/json" },
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`Salesforce feed HTTP ${res.status}`);
+    return parseSalesforceJobs(await res.json());
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // Fetch all jobs from every enabled source in parallel.
 // Uses allSettled so a slow/failing source never blocks or breaks the others.
 async function fetchAllJobs(config) {
@@ -488,6 +510,7 @@ async function fetchAllJobs(config) {
   if (config.microsoftEnabled !== false) sources.push(fetchMicrosoftJobs());
   if (config.metaEnabled !== false) sources.push(fetchMetaJobs());
   if (config.nvidiaEnabled !== false) sources.push(fetchNvidiaJobs());
+  if (config.salesforceEnabled !== false) sources.push(fetchSalesforceJobs());
   const results = await Promise.allSettled(sources);
   return results
     .filter((r) => r.status === "fulfilled")

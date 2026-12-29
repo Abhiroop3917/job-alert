@@ -37,6 +37,9 @@ META_PAGE_URL = (
     "&offices[2]=Bangalore%2C%20India&offices[3]=Hyderabad%2C%20India"
     "&offices[4]=New%20Delhi%2C%20India&roles[0]=Full%20time%20employment"
 )
+# Salesforce publishes all jobs as one static JSON feed; the careers page filters it
+# client-side (?country=India). The parser keeps India jobs and applies no experience filter.
+SALESFORCE_URL = "https://a.sfdcstatic.com/digital/xsf/careers/prod/jobs_2.json"
 NVIDIA_URL = (
     "https://jobs.nvidia.com/api/pcsx/search"
     "?domain=nvidia.com&query=&location=India&start=0&num_rec=100"

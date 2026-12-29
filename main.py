@@ -23,6 +23,7 @@ from parsers.amazon_parser import parse_amazon_jobs
 from parsers.microsoft_parser import parse_microsoft_jobs
 from parsers.meta_parser import parse_meta_jobs, parse_meta_job_detail, META_VARIABLES, META_GRAPHQL_URL, META_DOC_ID
 from parsers.nvidia_parser import parse_nvidia_jobs, parse_nvidia_job_detail
+from parsers.salesforce_parser import parse_salesforce_jobs
 
 SEEN_FILE     = Path("seen_jobs.json")
 BULK_THRESHOLD = 20   # if more new jobs than this, only notify a preview
@@ -370,6 +371,8 @@ def fetch_all_jobs():
         "Microsoft":  fetch_microsoft_jobs,
         "Meta":       fetch_meta_jobs,
         "NVIDIA":     fetch_nvidia_jobs,
+        # No experience filter: every India job is alerted, user judges from the description.
+        "Salesforce": lambda: parse_salesforce_jobs(json.loads(_get(config.SALESFORCE_URL))),
     }
 
     all_jobs = []
